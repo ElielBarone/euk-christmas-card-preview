@@ -2,6 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cartão de Natal eureka</title>
 <style>
   /* ============================================================
@@ -71,6 +72,17 @@
     max-width: 640px;
     margin: 0 auto;
     padding: 56px 24px 80px;
+  }
+
+  @media (max-width: 480px) {
+    .wrap { padding: 28px 14px 48px; }
+    .panel { padding: 20px; }
+    h1 { font-size: 24px; }
+    .step-dot .label { display: none; }
+    .step-nav { gap: 6px; }
+    .step-line { width: 18px; }
+    .btn-row { flex-direction: column; }
+    .btn-row .btn-ghost { order: 2; }
   }
 
   header { margin-bottom: 36px; text-align: center; }
@@ -226,8 +238,8 @@
   textarea {
     width: 100%;
     font-family: var(--eu-font-sans);
-    font-size: 14px;
-    padding: 11px 14px;
+    font-size: 16px;
+    padding: 12px 14px;
     border-radius: var(--eu-radius-md);
     border: 1px solid var(--eu-border);
     background: var(--eu-surface);
@@ -443,7 +455,7 @@
 
         <div class="btn-row">
           <button type="button" class="btn btn-ghost" id="backTo2Btn">← Voltar</button>
-          <button type="button" class="btn btn-primary btn-full" id="copyInstructionBtn">Copiar e abrir ChatGPT →</button>
+          <button type="button" class="btn btn-primary btn-full" id="copyInstructionBtn">Copiar instrução e abrir ChatGPT →</button>
         </div>
         <div class="generate-status" id="generateStatus"></div>
       </div>
@@ -611,16 +623,18 @@
     document.getElementById('copyInstructionBtn').addEventListener('click', async () => {
       const instruction = buildEditInstruction();
 
-      // Also copy it, as a fallback for whenever ChatGPT changes how (or
-      // whether) it honors the ?q= param.
+      // Don't use the ?q= param to pre-fill and auto-open the chat: ChatGPT
+      // sometimes submits that text immediately, before the person has had
+      // a chance to attach the downloaded image. Copy the instruction and
+      // open a blank chat instead, so attaching the image always comes first.
       try {
         await navigator.clipboard.writeText(instruction);
       } catch (err) {
-        // ignore — the pre-filled query string is the primary path now
+        // ignore — the instruction is still shown on screen to copy by hand
       }
 
-      window.open('https://chatgpt.com/?q=' + encodeURIComponent(instruction), '_blank');
-      generateStatus.textContent = 'ChatGPT aberto com a instrução já preenchida — é só anexar a imagem baixada e enviar. Se o texto não vier preenchido, ele já está copiado: cole com Ctrl+V.';
+      window.open('https://chatgpt.com/', '_blank');
+      generateStatus.textContent = 'ChatGPT aberto. Primeiro anexe a imagem que você baixou — só depois cole a instrução (já copiada: Ctrl+V) e envie.';
     });
 
     renderModel();
