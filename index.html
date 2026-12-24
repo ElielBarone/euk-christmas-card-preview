@@ -564,6 +564,16 @@
       a.remove();
     });
 
+    // Turns "Yuri" into "yuri" and "João Vitor" into "joao-vitor" — no
+    // accents, no spaces, safe as a filename.
+    function slugify(text) {
+      return text
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+    }
+
     // An instruction to EDIT the real, downloaded image — not a request to
     // generate a new one from a description. Phrasing it as an edit is
     // what keeps the AI anchored to the actual pixels (background texture,
@@ -573,6 +583,7 @@
       const sender = senderInput.value.trim() || 'Seu nome';
       const signoff = signoffInput.value.trim() || 'Feliz Natal';
       const message = messageInput.value.trim();
+      const filenameSlug = [slugify(recipient), slugify(signoff) || 'feliz-natal'].filter(Boolean).join('-');
 
       return [
         'Edite esta imagem exatamente como ela está — não crie uma nova. Mantenha o fundo, a textura, as cores, o logotipo, a fonte e a posição de cada elemento idênticos ao original. Não remova nenhum elemento, apenas troque o conteúdo dos textos abaixo.',
@@ -582,6 +593,8 @@
         `- Despedida manuscrita: ${signoff}`,
         `- Nome de quem envia: ${sender}`,
         'Não altere mais nada na imagem.',
+        '',
+        `Nomeie o arquivo da imagem gerada como "${filenameSlug}.png".`,
         '',
         'Antes de gerar, me pergunte: "Quer enviar uma foto da sua própria caligrafia (a despedida e/ou seu nome escritos à mão) para usar na assinatura, em vez da fonte script da imagem?" Se eu enviar uma foto, use essa caligrafia com fidelidade: copie as letras da forma mais próxima possível do que está na foto — a inclinação, a espessura do traço, as curvas e proporções de cada letra — em vez de aplicar um estilo cursivo genérico. O objetivo é que a assinatura pareça ter sido escrita pela mesma mão da foto, não apenas "parecer manuscrita". Se eu disser que não, mantenha a fonte script que já está na imagem.',
       ].join('\n');
