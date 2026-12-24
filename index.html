@@ -208,25 +208,17 @@
   }
   textarea { min-height: 100px; resize: vertical; line-height: 1.5; }
 
-  input[type=file] {
-    width: 100%;
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 0.85em;
-    color: #9aa2b4;
-    padding: 9px 0;
+  input.invalid {
+    border-color: #ff6b7a;
+    background: rgba(255, 107, 122, 0.06);
   }
-  input[type=file]::file-selector-button {
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 0.85em;
-    font-weight: 500;
-    color: #061018;
-    background: linear-gradient(135deg, #4fd1ff, #2f8fe0);
-    border: none;
-    border-radius: 8px;
-    padding: 8px 14px;
-    margin-right: 10px;
-    cursor: pointer;
+  .field-error {
+    display: none;
+    font-size: 0.76em;
+    color: #ff8f9a;
+    margin-top: 6px;
   }
+  .field-error.visible { display: block; }
 
   /* ---------- buttons ---------- */
   .btn {
@@ -354,10 +346,11 @@
         <p class="step-subtitle">Comece pelos nomes e pela mensagem — isso é tudo que muda de cartão pra cartão.</p>
 
         <label for="recipientInput">Para quem (destinatário)</label>
-        <input type="text" id="recipientInput" value="Renata">
+        <input type="text" id="recipientInput" placeholder="Nome de quem vai receber">
+        <div class="field-error" id="recipientError">Preencha o nome do destinatário pra continuar.</div>
 
         <label for="senderInput">De quem (você)</label>
-        <input type="text" id="senderInput" value="Anderson Rodrigues">
+        <input type="text" id="senderInput" placeholder="Seu nome">
 
         <label for="messageInput">Mensagem</label>
         <textarea id="messageInput">Que a inteligência artificial amplie nossas possibilidades, sem nunca diminuir aquilo que nos torna humanos!</textarea>
@@ -365,10 +358,6 @@
 
         <label for="signoffInput">Despedida</label>
         <input type="text" id="signoffInput" value="Feliz Natal">
-
-        <label for="handwritingInput">Sua caligrafia (opcional)</label>
-        <input type="file" id="handwritingInput" accept="image/*">
-        <div class="hint">Uma foto de "Feliz Natal" e/ou seu nome escritos à mão dá identidade real à assinatura, em vez de uma fonte script genérica. Não é enviada a lugar nenhum aqui — é só pra você lembrar de anexar depois, ao pedir pro Claude montar o cartão final.</div>
 
         <div class="btn-row">
           <button type="button" class="btn btn-primary btn-full" id="toStep2Btn">Próximo →</button>
@@ -435,10 +424,18 @@
     const senderInput = document.getElementById('senderInput');
     const signoffInput = document.getElementById('signoffInput');
     const messageInput = document.getElementById('messageInput');
-    const handwritingInput = document.getElementById('handwritingInput');
     const instructionOut = document.getElementById('instructionOut');
+    const recipientError = document.getElementById('recipientError');
 
     let state = { style: 'santa', step: 1 };
+
+    // ---------- remember the sender's own name between visits ----------
+    const SENDER_STORAGE_KEY = 'euk-christmas-card:sender-name';
+    const savedSender = localStorage.getItem(SENDER_STORAGE_KEY);
+    if (savedSender) senderInput.value = savedSender;
+    senderInput.addEventListener('input', () => {
+      localStorage.setItem(SENDER_STORAGE_KEY, senderInput.value.trim());
+    });
 
     // ---------- step navigation ----------
     function showStep(n) {
@@ -453,7 +450,22 @@
       });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-    document.getElementById('toStep2Btn').addEventListener('click', () => showStep(2));
+    document.getElementById('toStep2Btn').addEventListener('click', () => {
+      const recipientFilled = recipientInput.value.trim().length > 0;
+      recipientInput.classList.toggle('invalid', !recipientFilled);
+      recipientError.classList.toggle('visible', !recipientFilled);
+      if (!recipientFilled) {
+        recipientInput.focus();
+        return;
+      }
+      showStep(2);
+    });
+    recipientInput.addEventListener('input', () => {
+      if (recipientInput.value.trim()) {
+        recipientInput.classList.remove('invalid');
+        recipientError.classList.remove('visible');
+      }
+    });
     document.getElementById('backTo1Btn').addEventListener('click', () => showStep(1));
     document.getElementById('toStep3Btn').addEventListener('click', () => showStep(3));
     document.getElementById('backTo2Btn').addEventListener('click', () => showStep(2));
@@ -491,13 +503,15 @@
       const message = messageInput.value.trim();
 
       return [
-        'Edite esta imagem exatamente como ela está — não crie uma nova. Mantenha o fundo, a textura, as cores, o logotipo, a fonte e a posição de cada elemento idênticos ao original.',
+        'Edite esta imagem exatamente como ela está — não crie uma nova. Mantenha o fundo, a textura, as cores, o logotipo, a fonte e a posição de cada elemento idênticos ao original. Não remova nenhum elemento, apenas troque o conteúdo dos textos abaixo.',
         'Troque apenas os textos, mantendo a mesma posição e o mesmo estilo visual que cada um já tem na imagem:',
         `- Nome do destinatário (topo): ${recipient}`,
         `- Mensagem: ${message}`,
         `- Despedida manuscrita: ${signoff}`,
         `- Nome de quem envia: ${sender}`,
         'Não altere mais nada na imagem.',
+        '',
+        'Antes de gerar, me pergunte: "Quer enviar uma foto da sua própria caligrafia (a despedida e/ou seu nome escritos à mão) para usar na assinatura, em vez da fonte script da imagem?" Se eu enviar uma foto, use essa caligrafia real na despedida e no nome de quem envia. Se eu disser que não, mantenha a fonte script que já está na imagem.',
       ].join('\n');
     }
     function renderInstruction() {
