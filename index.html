@@ -220,6 +220,32 @@
   }
   .field-error.visible { display: block; }
 
+  /* ---------- message chips ---------- */
+  .chip-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .chip {
+    padding: 7px 13px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.03);
+    color: #9aa2b4;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.78em;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .chip:hover { border-color: rgba(79, 209, 255, 0.4); color: #d7ecff; }
+  .chip.selected {
+    background: linear-gradient(135deg, #4fd1ff, #2f8fe0);
+    color: #061018;
+    border-color: transparent;
+  }
+
   /* ---------- buttons ---------- */
   .btn {
     padding: 14px 18px;
@@ -353,8 +379,9 @@
         <input type="text" id="senderInput" placeholder="Seu nome">
 
         <label for="messageInput">Mensagem</label>
+        <div class="chip-group" id="messageChips"></div>
         <textarea id="messageInput">Que a inteligência artificial amplie nossas possibilidades, sem nunca diminuir aquilo que nos torna humanos!</textarea>
-        <div class="hint">Veja outras opções em message-bank.md, ou escreva a sua.</div>
+        <div class="hint">Escolha uma das opções acima ou escreva a sua própria mensagem.</div>
 
         <label for="signoffInput">Despedida</label>
         <input type="text" id="signoffInput" value="Feliz Natal">
@@ -424,8 +451,38 @@
     const senderInput = document.getElementById('senderInput');
     const signoffInput = document.getElementById('signoffInput');
     const messageInput = document.getElementById('messageInput');
+    const messageChips = document.getElementById('messageChips');
     const instructionOut = document.getElementById('instructionOut');
     const recipientError = document.getElementById('recipientError');
+
+    // Same wording as assets/message-bank.md — keep the two in sync if one changes.
+    const MESSAGE_OPTIONS = [
+      'Que a inteligência artificial amplie nossas possibilidades, sem nunca diminuir aquilo que nos torna humanos!',
+      'Que a tecnologia continue encurtando distâncias, mas nunca substitua um abraço apertado.',
+      'Que a inteligência artificial nos devolva tempo pra ficar com quem a gente ama.',
+      'Que a IA facilite o seu dia a dia, mas que a magia do Natal continue sendo só sua.',
+      'Que a tecnologia nos aproxime, mas que o carinho de verdade continue sendo só nosso.',
+    ];
+    MESSAGE_OPTIONS.forEach((msg, i) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'chip';
+      chip.textContent = 'Mensagem ' + (i + 1);
+      chip.title = msg;
+      chip.addEventListener('click', () => {
+        messageInput.value = msg;
+        syncMessageChips();
+        renderInstruction();
+      });
+      messageChips.appendChild(chip);
+    });
+    function syncMessageChips() {
+      const current = messageInput.value.trim();
+      messageChips.querySelectorAll('.chip').forEach((chip, i) => {
+        chip.classList.toggle('selected', MESSAGE_OPTIONS[i] === current);
+      });
+    }
+    messageInput.addEventListener('input', syncMessageChips);
 
     let state = { style: 'santa', step: 1 };
 
@@ -540,6 +597,7 @@
 
     renderModel();
     renderInstruction();
+    syncMessageChips();
   </script>
 </body>
 </html>
