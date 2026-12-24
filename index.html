@@ -521,21 +521,21 @@
       el.addEventListener('input', renderInstruction)
     );
 
-    // ---------- copy edit instruction + open ChatGPT ----------
+    // ---------- open ChatGPT with the instruction already filled in ----------
     const generateStatus = document.getElementById('generateStatus');
     document.getElementById('copyInstructionBtn').addEventListener('click', async () => {
       const instruction = buildEditInstruction();
-      let copied = false;
+
+      // Also copy it, as a fallback for whenever ChatGPT changes how (or
+      // whether) it honors the ?q= param.
       try {
         await navigator.clipboard.writeText(instruction);
-        copied = true;
       } catch (err) {
-        copied = false;
+        // ignore — the pre-filled query string is the primary path now
       }
-      window.open('https://chatgpt.com/', '_blank');
-      generateStatus.textContent = copied
-        ? 'Instrução copiada e ChatGPT aberto — anexe a imagem baixada e cole (Ctrl+V) a instrução.'
-        : 'ChatGPT aberto — copie a instrução acima manualmente e anexe a imagem baixada.';
+
+      window.open('https://chatgpt.com/?q=' + encodeURIComponent(instruction), '_blank');
+      generateStatus.textContent = 'ChatGPT aberto com a instrução já preenchida — é só anexar a imagem baixada e enviar. Se o texto não vier preenchido, ele já está copiado: cole com Ctrl+V.';
     });
 
     renderModel();
