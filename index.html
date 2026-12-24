@@ -350,6 +350,63 @@
     word-break: break-word;
     margin-bottom: 16px;
   }
+
+  /* ---------- step 4: handwriting compositing ---------- */
+  input[type=file] {
+    width: 100%;
+    font-family: var(--eu-font-sans);
+    font-size: 13px;
+    color: var(--eu-fg-muted);
+    padding: 8px 0;
+  }
+  input[type=file]::file-selector-button {
+    font-family: var(--eu-font-sans);
+    font-size: 13px;
+    font-weight: 600;
+    color: #fff;
+    background: var(--eu-primary-500);
+    border: none;
+    border-radius: var(--eu-radius-sm);
+    padding: 8px 14px;
+    margin-right: 10px;
+    cursor: pointer;
+    transition: background 120ms var(--eu-ease);
+  }
+  input[type=file]::file-selector-button:hover { background: var(--eu-primary-600); }
+
+  input[type=range] {
+    width: 100%;
+    accent-color: var(--eu-primary-500);
+    margin: 4px 0 2px;
+  }
+
+  .check-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--eu-fg-strong);
+    margin: 18px 0 7px 0;
+    cursor: pointer;
+  }
+  .check-label input[type=checkbox] { accent-color: var(--eu-primary-500); width: 16px; height: 16px; }
+
+  .canvas-stage {
+    margin-top: 14px;
+    border: 1px solid var(--eu-border);
+    border-radius: var(--eu-radius-md);
+    overflow: hidden;
+    background: var(--eu-neutral-50);
+  }
+  #compositeCanvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    cursor: grab;
+    touch-action: none;
+  }
+  #compositeCanvas.dragging { cursor: grabbing; }
 </style>
 </head>
 <body>
@@ -376,6 +433,8 @@
       <div class="step-dot" data-dot="2"><span class="n">2</span><span class="label">Modelo</span></div>
       <div class="step-line"></div>
       <div class="step-dot" data-dot="3"><span class="n">3</span><span class="label">Gerar</span></div>
+      <div class="step-line"></div>
+      <div class="step-dot" data-dot="4"><span class="n">4</span><span class="label">Assinatura</span></div>
     </div>
 
     <div class="panel">
@@ -446,6 +505,44 @@
           <button type="button" class="btn btn-primary btn-full" id="copyInstructionBtn">Copiar e abrir ChatGPT →</button>
         </div>
         <div class="generate-status" id="generateStatus"></div>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-ghost btn-full" id="toStep4Btn">Já tenho a imagem gerada, personalizar assinatura →</button>
+        </div>
+      </div>
+
+      <!-- STEP 4: real handwriting signature -->
+      <div class="step-view" data-step="4">
+        <p class="step-title">Sua caligrafia na assinatura</p>
+        <p class="step-subtitle">A IA não reproduz a sua letra de verdade — ela inventa um estilo cursivo genérico. Pra ter a sua caligrafia real na assinatura, colamos a foto dela por cima, em vez de pedir pra IA desenhar.</p>
+
+        <label for="cardFileInput">Cartão gerado pelo ChatGPT</label>
+        <input type="file" id="cardFileInput" accept="image/*">
+
+        <label for="handwritingFileInput">Foto da sua caligrafia</label>
+        <input type="file" id="handwritingFileInput" accept="image/*">
+        <div class="hint">Tinta escura em papel claro, bem iluminada. Escreva "Feliz Natal" e/ou seu nome — é isso que vai aparecer colado no cartão.</div>
+
+        <div id="signatureControls" style="display:none">
+          <label for="thresholdInput">Sensibilidade do corte</label>
+          <input type="range" id="thresholdInput" min="120" max="235" value="195">
+          <div class="hint">Se sobrar fundo branco ao redor da letra, diminua. Se a letra estiver sumindo, aumente.</div>
+
+          <label class="check-label"><input type="checkbox" id="recolorInput" checked> Usar o azul do cartão em vez da cor da caneta</label>
+
+          <label for="scaleInput">Tamanho da assinatura</label>
+          <input type="range" id="scaleInput" min="0.3" max="2.5" step="0.05" value="1">
+
+          <div class="hint">Arraste a caligrafia sobre o cartão pra posicionar.</div>
+          <div class="canvas-stage">
+            <canvas id="compositeCanvas"></canvas>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-ghost" id="backTo3Btn">← Voltar</button>
+          <button type="button" class="btn btn-primary btn-full" id="downloadFinalBtn" disabled>Baixar cartão final ↓</button>
+        </div>
       </div>
 
     </div>
@@ -541,6 +638,8 @@
     document.getElementById('backTo1Btn').addEventListener('click', () => showStep(1));
     document.getElementById('toStep3Btn').addEventListener('click', () => showStep(3));
     document.getElementById('backTo2Btn').addEventListener('click', () => showStep(2));
+    document.getElementById('toStep4Btn').addEventListener('click', () => showStep(4));
+    document.getElementById('backTo3Btn').addEventListener('click', () => showStep(3));
 
     // ---------- model toggle ----------
     function renderModel() {
@@ -582,8 +681,6 @@
         `- Despedida manuscrita: ${signoff}`,
         `- Nome de quem envia: ${sender}`,
         'Não altere mais nada na imagem.',
-        '',
-        'Antes de gerar, me pergunte: "Quer enviar uma foto da sua própria caligrafia (a despedida e/ou seu nome escritos à mão) para usar na assinatura, em vez da fonte script da imagem?" Se eu enviar uma foto, use essa caligrafia real na despedida e no nome de quem envia. Se eu disser que não, mantenha a fonte script que já está na imagem.',
       ].join('\n');
     }
     function renderInstruction() {
@@ -608,6 +705,204 @@
 
       window.open('https://chatgpt.com/?q=' + encodeURIComponent(instruction), '_blank');
       generateStatus.textContent = 'ChatGPT aberto com a instrução já preenchida — é só anexar a imagem baixada e enviar. Se o texto não vier preenchido, ele já está copiado: cole com Ctrl+V.';
+    });
+
+    // ---------- step 4: composite the real handwriting photo onto the real card ----------
+    // Same idea as the skill's own scripts/process_handwriting.py — map light
+    // background pixels to transparent and dark ink to opaque, then crop to
+    // content — reimplemented in canvas so it runs standalone, client-side,
+    // with no server and no AI involved. This is what actually guarantees
+    // the signature is the sender's real handwriting, not an AI's guess at
+    // a "handwritten" style.
+    const cardFileInput = document.getElementById('cardFileInput');
+    const handwritingFileInput = document.getElementById('handwritingFileInput');
+    const signatureControls = document.getElementById('signatureControls');
+    const thresholdInput = document.getElementById('thresholdInput');
+    const recolorInput = document.getElementById('recolorInput');
+    const scaleInput = document.getElementById('scaleInput');
+    const compositeCanvas = document.getElementById('compositeCanvas');
+    const downloadFinalBtn = document.getElementById('downloadFinalBtn');
+    const compositeCtx = compositeCanvas.getContext('2d');
+
+    const RECOLOR_HEX = '#1f3a6e';
+    let cardImg = null;
+    let cutoutCanvas = null; // processed, cropped, transparent handwriting
+    let overlay = { x: 0, y: 0 }; // top-left, in card-canvas pixel coordinates
+
+    function loadImageFile(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = URL.createObjectURL(file);
+      });
+    }
+
+    // Downscale very large camera photos before pixel-processing them —
+    // keeps the threshold pass fast without visibly hurting a cutout that's
+    // going to be displayed at signature size anyway.
+    function toWorkingCanvas(img, maxDim) {
+      const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.round(img.naturalWidth * scale);
+      const h = Math.round(img.naturalHeight * scale);
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      return c;
+    }
+
+    function processHandwriting(img, threshold, recolor) {
+      const working = toWorkingCanvas(img, 1400);
+      const ctx = working.getContext('2d');
+      const { width, height } = working;
+      const imageData = ctx.getImageData(0, 0, width, height);
+      const data = imageData.data;
+
+      let minX = width, minY = height, maxX = -1, maxY = -1;
+      const recolorRgb = recolor ? hexToRgb(RECOLOR_HEX) : null;
+
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const i = (y * width + x) * 4;
+          const r = data[i], g = data[i + 1], b = data[i + 2];
+          const luminance = 0.299 * r + 0.587 * g + 0.114 * b;
+          if (luminance >= threshold) {
+            data[i + 3] = 0;
+          } else {
+            const alpha = Math.max(0, Math.min(255, 255 - (luminance / threshold) * 255));
+            data[i + 3] = alpha;
+            if (recolorRgb) {
+              data[i] = recolorRgb.r;
+              data[i + 1] = recolorRgb.g;
+              data[i + 2] = recolorRgb.b;
+            }
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      ctx.putImageData(imageData, 0, 0);
+
+      if (maxX < minX || maxY < minY) return null; // nothing detected
+
+      const pad = 10;
+      minX = Math.max(0, minX - pad);
+      minY = Math.max(0, minY - pad);
+      maxX = Math.min(width, maxX + pad);
+      maxY = Math.min(height, maxY + pad);
+      const cropW = maxX - minX;
+      const cropH = maxY - minY;
+
+      const cropped = document.createElement('canvas');
+      cropped.width = cropW;
+      cropped.height = cropH;
+      cropped.getContext('2d').drawImage(working, minX, minY, cropW, cropH, 0, 0, cropW, cropH);
+      return cropped;
+    }
+
+    function hexToRgb(hex) {
+      const n = parseInt(hex.slice(1), 16);
+      return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+    }
+
+    let rawHandwritingImg = null;
+
+    function reprocessAndDraw() {
+      if (!rawHandwritingImg) return;
+      cutoutCanvas = processHandwriting(rawHandwritingImg, Number(thresholdInput.value), recolorInput.checked);
+      if (!cutoutCanvas) return;
+      // Center the overlay by default, in the lower-middle area where a
+      // signoff typically sits.
+      const scale = Number(scaleInput.value);
+      overlay.x = (compositeCanvas.width - cutoutCanvas.width * scale) / 2;
+      overlay.y = compositeCanvas.height * 0.62 - (cutoutCanvas.height * scale) / 2;
+      drawComposite();
+    }
+
+    function drawComposite() {
+      if (!cardImg) return;
+      compositeCtx.clearRect(0, 0, compositeCanvas.width, compositeCanvas.height);
+      compositeCtx.drawImage(cardImg, 0, 0, compositeCanvas.width, compositeCanvas.height);
+      if (cutoutCanvas) {
+        const scale = Number(scaleInput.value);
+        compositeCtx.drawImage(cutoutCanvas, overlay.x, overlay.y, cutoutCanvas.width * scale, cutoutCanvas.height * scale);
+      }
+      downloadFinalBtn.disabled = false;
+    }
+
+    cardFileInput.addEventListener('change', async () => {
+      const file = cardFileInput.files[0];
+      if (!file) return;
+      cardImg = await loadImageFile(file);
+      compositeCanvas.width = cardImg.naturalWidth;
+      compositeCanvas.height = cardImg.naturalHeight;
+      drawComposite();
+      if (rawHandwritingImg) signatureControls.style.display = 'block';
+    });
+
+    handwritingFileInput.addEventListener('change', async () => {
+      const file = handwritingFileInput.files[0];
+      if (!file) return;
+      rawHandwritingImg = await loadImageFile(file);
+      signatureControls.style.display = 'block';
+      if (cardImg) reprocessAndDraw();
+    });
+
+    thresholdInput.addEventListener('input', reprocessAndDraw);
+    recolorInput.addEventListener('change', reprocessAndDraw);
+    scaleInput.addEventListener('input', drawComposite);
+
+    // Drag to position the signature. Pointer coordinates are in CSS
+    // (displayed) pixels but the canvas's internal resolution matches the
+    // full card image, so convert by the display-to-internal ratio.
+    let dragging = false;
+    let dragStart = { x: 0, y: 0, overlayX: 0, overlayY: 0 };
+
+    function canvasPoint(evt) {
+      const rect = compositeCanvas.getBoundingClientRect();
+      const ratioX = compositeCanvas.width / rect.width;
+      const ratioY = compositeCanvas.height / rect.height;
+      const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+      const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+      return { x: (clientX - rect.left) * ratioX, y: (clientY - rect.top) * ratioY };
+    }
+
+    function startDrag(evt) {
+      if (!cutoutCanvas) return;
+      dragging = true;
+      compositeCanvas.classList.add('dragging');
+      const p = canvasPoint(evt);
+      dragStart = { x: p.x, y: p.y, overlayX: overlay.x, overlayY: overlay.y };
+    }
+    function moveDrag(evt) {
+      if (!dragging) return;
+      evt.preventDefault();
+      const p = canvasPoint(evt);
+      overlay.x = dragStart.overlayX + (p.x - dragStart.x);
+      overlay.y = dragStart.overlayY + (p.y - dragStart.y);
+      drawComposite();
+    }
+    function endDrag() {
+      dragging = false;
+      compositeCanvas.classList.remove('dragging');
+    }
+    compositeCanvas.addEventListener('mousedown', startDrag);
+    window.addEventListener('mousemove', moveDrag);
+    window.addEventListener('mouseup', endDrag);
+    compositeCanvas.addEventListener('touchstart', startDrag, { passive: true });
+    window.addEventListener('touchmove', moveDrag, { passive: false });
+    window.addEventListener('touchend', endDrag);
+
+    downloadFinalBtn.addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.href = compositeCanvas.toDataURL('image/png');
+      a.download = 'cartao-final.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
     });
 
     renderModel();
